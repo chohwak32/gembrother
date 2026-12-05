@@ -1,5 +1,5 @@
 {
-  "name": "Remix RetroDeck Arcade",
+  "name": "GemBrother",
   "description": "중앙 레트로 게임 프리뷰 화면과 RetroGames.cc 실시간 연동을 통해 브라우저에서 바로 고전 아케이드 및 콘솔 게임을 플레이할 수 있는 레트로 게임 포털입니다.",
   "requestFramePermissions": [],
   "majorCapabilities": [
