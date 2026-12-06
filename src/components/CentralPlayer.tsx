@@ -24,12 +24,22 @@ interface CentralPlayerProps {
   onToggleFavorite: (game: RetroGame) => void;
 }
 
+function resolveAbsoluteAssetUrl(rawUrl: string): string {
+  if (!rawUrl) return '';
+  if (rawUrl.startsWith('/')) {
+    return `${window.location.origin}${rawUrl}`;
+  }
+  return rawUrl;
+}
+
 function buildEmulatorSrcDoc(game: RetroGame): string {
   const local = game.localRom!;
   const safeTitle = JSON.stringify(game.title);
   const safeCore = JSON.stringify(local.core);
-  const safeRomUrl = JSON.stringify(local.blobUrl);
-  const safeBiosUrl = local.biosUrl ? JSON.stringify(local.biosUrl) : '""';
+  const safeRomUrl = JSON.stringify(resolveAbsoluteAssetUrl(local.blobUrl));
+  const safeBiosUrl = local.biosUrl
+    ? JSON.stringify(resolveAbsoluteAssetUrl(local.biosUrl))
+    : '""';
 
   return `<!doctype html>
 <html lang="ko">

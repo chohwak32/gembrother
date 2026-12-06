@@ -1,4 +1,4 @@
-import type { RetroGame } from '../types/game';
+import type { PlatformCategory, RetroGame } from '../types/game';
 
 export const MONITOR_STANDBY_IMAGE =
   '/src/assets/images/retro_arcade_monitor_1796386284005.jpg';
@@ -50,11 +50,26 @@ export function pickFallbackArt(platform: string, title = ''): string {
   return FALLBACK_ARTWORK.action;
 }
 
+export function mapPlatformToCategory(platform: string): Exclude<PlatformCategory, 'favorites'> {
+  const p = platform.toLowerCase();
+  if (p.includes('arcade') || p.includes('mame') || p.includes('neogeo')) return 'arcade';
+  if (p.includes('snes') || p.includes('super')) return 'snes';
+  if (p.includes('nes') || p.includes('famicom')) return 'nes';
+  if (p.includes('genesis') || p.includes('mega drive')) return 'genesis';
+  if (p.includes('gba') || p.includes('advance')) return 'gba';
+  if (p.includes('gbc') || p.includes('color')) return 'gbc';
+  if (p.includes('game boy') || p === 'gb') return 'gb';
+  if (p.includes('n64') || p.includes('64')) return 'n64';
+  if (p.includes('playstation') || p.includes('psx') || p.includes('ps1')) return 'psx';
+  return 'arcade';
+}
+
 export const FEATURED_GAMES: RetroGame[] = [
   {
     id: '9157-metal-slug-super-vehicle-001',
     title: 'Metal Slug - Super Vehicle-001',
     platform: 'Arcade',
+    category: 'arcade',
     genre: 'Run & Gun',
     year: '1996',
     pageUrl: 'https://www.retrogames.cc/arcade-games/metal-slug-super-vehicle-001.html',
@@ -67,6 +82,7 @@ export const FEATURED_GAMES: RetroGame[] = [
     id: '8037-cadillacs-dinosaurs',
     title: 'Cadillacs & Dinosaurs (캐딜락 & 디노사우루스)',
     platform: 'Arcade',
+    category: 'arcade',
     genre: "Beat 'em Up",
     year: '1993',
     pageUrl: 'https://www.retrogames.cc/arcade-games/cadillacs-dinosaurs-930201-etc.html',
@@ -79,6 +95,7 @@ export const FEATURED_GAMES: RetroGame[] = [
     id: '10364-kof-98',
     title: "The King of Fighters '98 (KOF 98)",
     platform: 'Arcade',
+    category: 'arcade',
     genre: '2D Fighting',
     year: '1998',
     pageUrl:
@@ -93,6 +110,7 @@ export const FEATURED_GAMES: RetroGame[] = [
     id: '10383-kof-2002',
     title: 'The King of Fighters 2002 (KOF 2002)',
     platform: 'Arcade',
+    category: 'arcade',
     genre: '2D Fighting',
     year: '2002',
     pageUrl:
@@ -107,6 +125,7 @@ export const FEATURED_GAMES: RetroGame[] = [
     id: '9123-marvel-vs-capcom',
     title: 'Marvel vs Capcom: Clash of Super Heroes',
     platform: 'Arcade',
+    category: 'arcade',
     genre: '2D Fighting',
     year: '1998',
     pageUrl:
@@ -121,6 +140,7 @@ export const FEATURED_GAMES: RetroGame[] = [
     id: '8805-hyper-street-fighter-2',
     title: 'Hyper Street Fighter 2: The Anniversary Edition',
     platform: 'Arcade',
+    category: 'arcade',
     genre: '2D Fighting',
     year: '2003',
     pageUrl:
@@ -135,6 +155,7 @@ export const FEATURED_GAMES: RetroGame[] = [
     id: '40238-tekken-3',
     title: 'Tekken 3 (철권 3)',
     platform: 'PlayStation',
+    category: 'psx',
     genre: '3D Fighting',
     year: '1998',
     pageUrl: 'https://www.retrogames.cc/psx-games/tekken-3.html',
@@ -148,6 +169,7 @@ export const FEATURED_GAMES: RetroGame[] = [
     id: '42046-sonic-classic-heroes',
     title: 'Sonic Classic Heroes',
     platform: 'Genesis',
+    category: 'genesis',
     genre: 'Platformer',
     year: '1994',
     pageUrl: 'https://www.retrogames.cc/genesis-games/sonic-classic-heroes.html',
@@ -161,6 +183,7 @@ export const FEATURED_GAMES: RetroGame[] = [
     id: '17236-sonic-the-hedgehog-2',
     title: 'Sonic the Hedgehog 2',
     platform: 'Genesis',
+    category: 'genesis',
     genre: 'Platformer',
     year: '1992',
     pageUrl: 'https://www.retrogames.cc/genesis-games/sonic-the-hedgehog-2-world-rev-a.html',
@@ -174,6 +197,7 @@ export const FEATURED_GAMES: RetroGame[] = [
     id: '29209-sonic-knuckles-3',
     title: 'Sonic & Knuckles + Sonic the Hedgehog 3',
     platform: 'Genesis',
+    category: 'genesis',
     genre: 'Platformer',
     year: '1994',
     pageUrl:
@@ -189,6 +213,7 @@ export const FEATURED_GAMES: RetroGame[] = [
     id: '32117-super-smash-bros-usa',
     title: 'Super Smash Bros. (대난투 스매시 브라더스)',
     platform: 'N64',
+    category: 'n64',
     genre: 'Arena Brawler',
     year: '1999',
     pageUrl: 'https://www.retrogames.cc/n64-games/super-smash-bros-usa.html',
@@ -202,6 +227,7 @@ export const FEATURED_GAMES: RetroGame[] = [
     id: '8496-final-fight',
     title: 'Final Fight (파이널 파이트)',
     platform: 'Arcade',
+    category: 'arcade',
     genre: "Beat 'em Up",
     year: '1989',
     pageUrl: 'https://www.retrogames.cc/arcade-games/final-fight-900112-japan.html',
@@ -214,6 +240,7 @@ export const FEATURED_GAMES: RetroGame[] = [
     id: '8011-bubble-bobble',
     title: 'Bubble Bobble (보글보글)',
     platform: 'Arcade',
+    category: 'arcade',
     genre: 'Platform Arcade',
     year: '1986',
     pageUrl: 'https://www.retrogames.cc/arcade-games/bubble-bobble.html',
@@ -226,6 +253,7 @@ export const FEATURED_GAMES: RetroGame[] = [
     id: '9293-neo-bomberman',
     title: 'Neo Bomberman (네오 봄버맨)',
     platform: 'Arcade',
+    category: 'arcade',
     genre: 'Arcade Puzzle',
     year: '1997',
     pageUrl: 'https://www.retrogames.cc/arcade-games/neo-bomberman.html',
@@ -238,6 +266,7 @@ export const FEATURED_GAMES: RetroGame[] = [
     id: '19846-super-bomberman-4',
     title: 'Super Bomberman 4 (English)',
     platform: 'SNES',
+    category: 'snes',
     genre: 'Arcade Puzzle',
     year: '1996',
     pageUrl:
@@ -251,6 +280,7 @@ export const FEATURED_GAMES: RetroGame[] = [
     id: '7702-aero-fighters-2',
     title: 'Aero Fighters 2 / Sonic Wings 2 (소닉 윙즈 2)',
     platform: 'Arcade',
+    category: 'arcade',
     genre: 'Vertical Shooter',
     year: '1994',
     pageUrl: 'https://www.retrogames.cc/arcade-games/aero-fighters-2-sonic-wings-2.html',
@@ -263,6 +293,7 @@ export const FEATURED_GAMES: RetroGame[] = [
     id: '7648-1941-counter-attack',
     title: '1941 - Counter Attack',
     platform: 'Arcade',
+    category: 'arcade',
     genre: 'Vertical Shooter',
     year: '1990',
     pageUrl: 'https://www.retrogames.cc/arcade-games/1941-counter-attack-900227-usa.html',
@@ -275,6 +306,7 @@ export const FEATURED_GAMES: RetroGame[] = [
     id: '8488-fighters-swords',
     title: 'Fighters Swords (사무라이 쇼다운 III 한글판)',
     platform: 'Arcade',
+    category: 'arcade',
     genre: 'Weapon Fighting',
     year: '1995',
     pageUrl:
@@ -289,6 +321,7 @@ export const FEATURED_GAMES: RetroGame[] = [
     id: '8843-jojos-bizarre-adventure',
     title: "JoJo's Bizarre Adventure: Heritage for the Future",
     platform: 'Arcade',
+    category: 'arcade',
     genre: '2D Fighting',
     year: '1999',
     pageUrl:
@@ -304,6 +337,7 @@ export const FEATURED_GAMES: RetroGame[] = [
     id: '9137-mega-man-power-battle',
     title: 'Mega Man: The Power Battle (록맨 아케이드)',
     platform: 'Arcade',
+    category: 'arcade',
     genre: 'Action Boss Rush',
     year: '1995',
     pageUrl:
@@ -318,6 +352,7 @@ export const FEATURED_GAMES: RetroGame[] = [
     id: '8134-contra',
     title: 'Contra (콘트라 아케이드)',
     platform: 'Arcade',
+    category: 'arcade',
     genre: 'Run & Gun',
     year: '1987',
     pageUrl: 'https://www.retrogames.cc/arcade-games/contra-bootleg-bootleg.html',
@@ -330,6 +365,7 @@ export const FEATURED_GAMES: RetroGame[] = [
     id: '10148-super-contra',
     title: 'Super Contra (슈퍼 콘트라)',
     platform: 'Arcade',
+    category: 'arcade',
     genre: 'Run & Gun',
     year: '1988',
     pageUrl: 'https://www.retrogames.cc/arcade-games/super-contra.html',
@@ -341,6 +377,7 @@ export const FEATURED_GAMES: RetroGame[] = [
     id: '8324-double-dragon',
     title: 'Double Dragon (더블 드래곤)',
     platform: 'Arcade',
+    category: 'arcade',
     genre: "Beat 'em Up",
     year: '1987',
     pageUrl:
@@ -355,6 +392,7 @@ export const FEATURED_GAMES: RetroGame[] = [
     id: '8508-final-tetris',
     title: 'Final Tetris (테트리스)',
     platform: 'Arcade',
+    category: 'arcade',
     genre: 'Puzzle',
     year: '1993',
     pageUrl: 'https://www.retrogames.cc/arcade-games/final-tetris.html',
@@ -367,6 +405,7 @@ export const FEATURED_GAMES: RetroGame[] = [
     id: '16882-battle-city-japan',
     title: 'Battle City (탱크 배틀)',
     platform: 'NES',
+    category: 'nes',
     genre: 'Action Shooter',
     year: '1985',
     pageUrl: 'https://www.retrogames.cc/nes-games/battle-city-japan.html',
@@ -378,6 +417,7 @@ export const FEATURED_GAMES: RetroGame[] = [
     id: '17740-castlevania-iii',
     title: "Castlevania III - Dracula's Curse",
     platform: 'NES',
+    category: 'nes',
     genre: 'Action Platformer',
     year: '1989',
     pageUrl:
@@ -393,6 +433,7 @@ export const FEATURED_GAMES: RetroGame[] = [
     id: '16812-streets-of-rage-3',
     title: 'Streets of Rage 3 (베어 너클 3)',
     platform: 'Genesis',
+    category: 'genesis',
     genre: "Beat 'em Up",
     year: '1994',
     pageUrl: 'https://www.retrogames.cc/genesis-games/streets-of-rage-3-usa.html',
@@ -406,6 +447,7 @@ export const FEATURED_GAMES: RetroGame[] = [
     id: '28096-dragon-ball-z-k',
     title: 'Dragon Ball Z - Supersonic Warriors (한글판)',
     platform: 'GBA',
+    category: 'gba',
     genre: '2D Fighting',
     year: '2004',
     pageUrl:
@@ -421,6 +463,7 @@ export const FEATURED_GAMES: RetroGame[] = [
     id: '23881-top-gear-usa',
     title: 'Top Gear (탑 기어 레이싱)',
     platform: 'SNES',
+    category: 'snes',
     genre: 'Arcade Racing',
     year: '1992',
     pageUrl: 'https://www.retrogames.cc/snes-games/top-gear-usa.html',
@@ -434,6 +477,7 @@ export const FEATURED_GAMES: RetroGame[] = [
     id: '9406-pac-man-midway-1',
     title: 'Pac-Man (팩맨)',
     platform: 'Arcade',
+    category: 'arcade',
     genre: 'Maze Arcade',
     year: '1980',
     pageUrl: 'https://www.retrogames.cc/arcade-games/pac-man-midway-1.html',
@@ -445,6 +489,7 @@ export const FEATURED_GAMES: RetroGame[] = [
     id: '10042-street-fighter-ii-champion-edition',
     title: "Street Fighter II' - Champion Edition",
     platform: 'Arcade',
+    category: 'arcade',
     genre: '2D Fighting',
     year: '1992',
     pageUrl:
@@ -459,6 +504,7 @@ export const FEATURED_GAMES: RetroGame[] = [
     id: '17217-kirbys-pinball-land',
     title: "Kirby's Pinball Land (커비 핀볼)",
     platform: 'Game Boy',
+    category: 'gb',
     genre: 'Arcade Pinball',
     year: '1993',
     pageUrl: 'https://www.retrogames.cc/gameboy-games/kirby-s-pinball-land-usa-europe.html',

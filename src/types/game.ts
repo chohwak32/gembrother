@@ -11,6 +11,15 @@ export type PlatformCategory =
   | 'psx'
   | 'favorites';
 
+export interface LocalRomConfig {
+  blobUrl: string;
+  core: string;
+  fileName: string;
+  fileSize: number;
+  biosUrl?: string;
+  isPersistedInDb?: boolean;
+}
+
 export interface RetroGame {
   id: string;
   title: string;
@@ -23,12 +32,6 @@ export interface RetroGame {
   thumbnail?: string;
   fallbackImage: string;
   controlsHint?: string;
-  /** 로컬 업로드 ROM 데이터 (Blob URL 및 에뮬레이터 코어 타입) */
-  localRom?: {
-    blobUrl: string;
-    core: string;
-    fileName: string;
-    fileSize: number;
-    biosUrl?: string;
-  };
+  createdAt?: string;
+  localRom?: LocalRomConfig;
 }

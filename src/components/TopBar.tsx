@@ -6,7 +6,7 @@ export function TopBar() {
           href="#player"
           className="font-display text-xl font-bold tracking-tight text-white whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#E63946]"
         >
-          GemBrother
+          gembrother
         </a>
 
         <nav

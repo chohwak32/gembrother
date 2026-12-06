@@ -4,6 +4,13 @@ import type { Request, Response } from 'express';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import {
+  getDatabaseSnapshot,
+  removeGameFromDb,
+  resolveDbStoredFilePath,
+  saveUploadedGameToDb,
+  updateGameThumbnailInDb,
+} from './server/gameDatabase.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -146,14 +153,160 @@ async function fetchRetroHtml(url: string): Promise<string> {
   return await response.text();
 }
 
+function decodeHeaderValue(val: string | string[] | undefined, fallback = ''): string {
+  if (!val) return fallback;
+  const raw = Array.isArray(val) ? val[0] : val;
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
 async function startServer() {
   const app = express();
-  app.use(express.json());
+  app.use(express.json({ limit: '200mb' }));
+
+  // Serve persisted ROMs and screenshots directly from website storage (/roms/*, /screenshots/*)
+  const dataRootDir = path.resolve(__dirname, 'data');
+  fs.mkdirSync(path.join(dataRootDir, 'roms'), { recursive: true });
+  fs.mkdirSync(path.join(dataRootDir, 'screenshots'), { recursive: true });
+  app.use('/roms', express.static(path.join(dataRootDir, 'roms'), { maxAge: '365d' }));
+  app.use('/screenshots', express.static(path.join(dataRootDir, 'screenshots'), { maxAge: '365d' }));
 
   app.get('/api/health', (_req: Request, res: Response) => {
     res.json({ ok: true });
   });
 
+  // =========================================================================
+  // Persistent Game Database API (JSON + Binary Stream Upload 지원)
+  // =========================================================================
+  app.get('/api/db/games', (_req: Request, res: Response) => {
+    try {
+      const snapshot = getDatabaseSnapshot();
+      res.json({
+        games: snapshot.games,
+        customThumbnails: snapshot.customThumbnails,
+        updatedAt: snapshot.updatedAt,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '데이터베이스 조회 실패';
+      res.status(500).json({ error: message, games: [], customThumbnails: {} });
+    }
+  });
+
+  // Raw binary ROM upload endpoint (avoids base64 memory overhead for large ROMs)
+  app.post(
+    '/api/db/games/upload-binary',
+    express.raw({ type: 'application/octet-stream', limit: '250mb' }),
+    (req: Request, res: Response) => {
+      try {
+        const romBuffer = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+        const id = decodeHeaderValue(req.headers['x-game-id']);
+        const title = decodeHeaderValue(req.headers['x-game-title']);
+        const fileName = decodeHeaderValue(req.headers['x-file-name']);
+
+        if (!id || !title || !fileName || romBuffer.length === 0) {
+          res.status(400).json({ error: '필수 ROM 바이너리 데이터가 누락되었습니다.' });
+          return;
+        }
+
+        const saved = saveUploadedGameToDb({
+          id,
+          title,
+          platform: decodeHeaderValue(req.headers['x-game-platform'], 'Retro'),
+          category: decodeHeaderValue(req.headers['x-game-category'], 'nes'),
+          genre: decodeHeaderValue(req.headers['x-game-genre'], 'DB 저장 ROM'),
+          pageUrl: decodeHeaderValue(req.headers['x-page-url'], `db://${id}`),
+          fallbackImage: decodeHeaderValue(req.headers['x-fallback-image'], ''),
+          controlsHint: decodeHeaderValue(req.headers['x-controls-hint']) || undefined,
+          core: decodeHeaderValue(req.headers['x-game-core'], 'nes'),
+          fileName,
+          fileSize: romBuffer.length,
+          romBuffer,
+        });
+
+        res.status(201).json({ game: saved });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : '바이너리 DB 저장 실패';
+        res.status(500).json({ error: message });
+      }
+    }
+  );
+
+  // JSON upload endpoint (backward compatible)
+  app.post('/api/db/games', (req: Request, res: Response) => {
+    try {
+      const body = req.body || {};
+      if (!body.id || !body.title || !body.fileName || !body.romBase64) {
+        res.status(400).json({ error: '필수 ROM 게임 정보가 누락되었습니다.' });
+        return;
+      }
+
+      const saved = saveUploadedGameToDb({
+        id: String(body.id),
+        title: String(body.title),
+        platform: String(body.platform || 'Retro'),
+        category: String(body.category || 'nes'),
+        genre: body.genre ? String(body.genre) : 'DB 저장 ROM',
+        year: body.year ? String(body.year) : undefined,
+        pageUrl: String(body.pageUrl || `db://${body.id}`),
+        fallbackImage: String(body.fallbackImage || ''),
+        controlsHint: body.controlsHint ? String(body.controlsHint) : undefined,
+        core: String(body.core || 'nes'),
+        fileName: String(body.fileName),
+        fileSize: Number(body.fileSize) || 0,
+        romBase64: String(body.romBase64),
+        biosBase64: body.biosBase64 ? String(body.biosBase64) : undefined,
+        biosFileName: body.biosFileName ? String(body.biosFileName) : undefined,
+        thumbnailDataUrl: body.thumbnailDataUrl ? String(body.thumbnailDataUrl) : undefined,
+      });
+
+      res.status(201).json({ game: saved });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '게임 데이터베이스 저장 실패';
+      res.status(500).json({ error: message });
+    }
+  });
+
+  app.patch('/api/db/games/:id/thumbnail', (req: Request, res: Response) => {
+    try {
+      const gameId = String(req.params.id || '');
+      const thumbnail =
+        typeof req.body?.thumbnail === 'string' ? req.body.thumbnail : undefined;
+      const updated = updateGameThumbnailInDb(gameId, thumbnail);
+      res.json(updated);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '스크린샷 DB 업데이트 실패';
+      res.status(500).json({ error: message });
+    }
+  });
+
+  app.delete('/api/db/games/:id', (req: Request, res: Response) => {
+    try {
+      const gameId = String(req.params.id || '');
+      const deleted = removeGameFromDb(gameId);
+      res.json({ ok: deleted });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '게임 삭제 실패';
+      res.status(500).json({ error: message });
+    }
+  });
+
+  app.get('/api/db/files/:bucket/:filename', (req: Request, res: Response) => {
+    const bucket = req.params.bucket === 'screenshots' ? 'screenshots' : 'roms';
+    const filePath = resolveDbStoredFilePath(bucket, String(req.params.filename || ''));
+    if (!filePath) {
+      res.status(404).end();
+      return;
+    }
+    res.setHeader('Cache-Control', 'public, max-age=31536000');
+    res.sendFile(filePath);
+  });
+
+  // =========================================================================
+  // RetroGames.cc Proxy Endpoints
+  // =========================================================================
   app.get('/api/retrogames/catalog', async (req: Request, res: Response) => {
     const categoryKey = String(req.query.category || 'popular').toLowerCase();
     const pageNum = Math.max(1, Math.min(50, Number(req.query.page) || 1));
@@ -226,7 +379,6 @@ async function startServer() {
 
     const normalizedUrl = `https://www.retrogames.cc${parsedUrl.pathname}${parsedUrl.search}`;
 
-    // Direct /embed/ URL provided
     if (parsedUrl.pathname.startsWith('/embed/')) {
       const slug = parsedUrl.pathname.replace(/^\/embed\//, '').replace(/\.html$/i, '');
       const cleanTitle = decodeHtmlEntities(
@@ -321,14 +473,14 @@ async function startServer() {
     const distPath = path.resolve(__dirname, 'dist');
     if (fs.existsSync(distPath)) {
       app.use(express.static(distPath));
-      app.get('*', (_req: Request, res: Response) => {
+      app.get('/{*splat}', (_req: Request, res: Response) => {
         res.sendFile(path.join(distPath, 'index.html'));
       });
     }
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`RetroDeck Arcade server running on http://0.0.0.0:${PORT}`);
+    console.log(`gembrother server running on http://0.0.0.0:${PORT}`);
   });
 }
 
