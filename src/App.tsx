@@ -1,20 +1,20 @@
 import { useEffect, useState } from 'react';
 import { TopBar } from './components/TopBar';
 import { CentralPlayer } from './components/CentralPlayer';
-import { UrlConnectorBar } from './components/UrlConnectorBar';
+import { RomUploaderBar } from './components/RomUploaderBar';
 import { CartridgeCatalog } from './components/CartridgeCatalog';
 import { ControlsGuide } from './components/ControlsGuide';
-import { FEATURED_GAMES, pickFallbackArt } from './data/featuredGames';
+import { FEATURED_GAMES } from './data/featuredGames';
 import type { RetroGame } from './types/game';
 
 const FAVORITES_STORAGE_KEY = 'retrodeck_favorites_v1';
 
 export default function App() {
   const [activeGame, setActiveGame] = useState<RetroGame>(FEATURED_GAMES[0]);
+  const [uploadedGames, setUploadedGames] = useState<RetroGame[]>([]);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [isResolving, setIsResolving] = useState<boolean>(false);
   const [resolveError, setResolveError] = useState<string | null>(null);
-  const [urlError, setUrlError] = useState<string | null>(null);
   const [favorites, setFavorites] = useState<RetroGame[]>(() => {
     try {
       const raw = localStorage.getItem(FAVORITES_STORAGE_KEY);
@@ -40,7 +40,7 @@ export default function App() {
   };
 
   const resolveEmbedForGame = async (game: RetroGame): Promise<RetroGame | null> => {
-    if (game.embedUrl) return game;
+    if (game.localRom || game.embedUrl) return game;
 
     setIsResolving(true);
     setResolveError(null);
@@ -75,12 +75,15 @@ export default function App() {
 
   const handleSelectGame = async (game: RetroGame, autoPlay: boolean) => {
     setResolveError(null);
-    setUrlError(null);
     setActiveGame(game);
     setIsPlaying(false);
     scrollToPlayer();
 
     if (autoPlay) {
+      if (game.localRom) {
+        setIsPlaying(true);
+        return;
+      }
       const resolved = await resolveEmbedForGame(game);
       if (resolved) {
         setActiveGame(resolved);
@@ -89,7 +92,36 @@ export default function App() {
     }
   };
 
+  const handleUploadRomGame = (game: RetroGame, autoPlay: boolean) => {
+    setResolveError(null);
+    setUploadedGames((prev) => [game, ...prev]);
+    if (autoPlay) {
+      setActiveGame(game);
+      setIsPlaying(true);
+      scrollToPlayer();
+    }
+  };
+
+  const handleRemoveUploadedGame = (id: string) => {
+    setUploadedGames((prev) => {
+      const target = prev.find((g) => g.id === id);
+      if (target?.localRom?.blobUrl) {
+        URL.revokeObjectURL(target.localRom.blobUrl);
+      }
+      return prev.filter((g) => g.id !== id);
+    });
+
+    if (activeGame.id === id) {
+      setIsPlaying(false);
+      setActiveGame(FEATURED_GAMES[0]);
+    }
+  };
+
   const handleStartPlay = async () => {
+    if (activeGame.localRom) {
+      setIsPlaying(true);
+      return;
+    }
     const resolved = await resolveEmbedForGame(activeGame);
     if (resolved) {
       setActiveGame(resolved);
@@ -97,43 +129,8 @@ export default function App() {
     }
   };
 
-  const handleConnectUrl = async (rawUrl: string) => {
-    setUrlError(null);
-    setResolveError(null);
-    setIsResolving(true);
-    try {
-      const res = await fetch(
-        `/api/retrogames/resolve?url=${encodeURIComponent(rawUrl)}`
-      );
-      const data = await res.json();
-      if (!res.ok || !data.embedUrl) {
-        setUrlError(
-          data.error || '올바른 RetroGames.cc 게임 URL을 입력해 주세요.'
-        );
-        return;
-      }
-
-      const connectedGame: RetroGame = {
-        id: data.id || `custom-${Date.now()}`,
-        title: data.title || 'RetroGames.cc Game',
-        platform: data.platform || 'Retro',
-        pageUrl: data.pageUrl,
-        embedUrl: data.embedUrl,
-        thumbnail: data.thumbnail,
-        fallbackImage: pickFallbackArt(data.platform || '', data.title || ''),
-      };
-
-      setActiveGame(connectedGame);
-      setIsPlaying(true);
-      scrollToPlayer();
-    } catch {
-      setUrlError('RetroGames.cc 연결에 실패했습니다. URL을 확인해 주세요.');
-    } finally {
-      setIsResolving(false);
-    }
-  };
-
   const handleToggleFavorite = (game: RetroGame) => {
+    if (game.localRom) return;
     setFavorites((prev) => {
       const exists = prev.some((item) => item.pageUrl === game.pageUrl);
       if (exists) {
@@ -161,11 +158,12 @@ export default function App() {
           onToggleFavorite={handleToggleFavorite}
         />
 
-        <UrlConnectorBar
+        <RomUploaderBar
+          uploadedGames={uploadedGames}
+          activeGameId={activeGame.id}
+          onUploadRomGame={handleUploadRomGame}
           onSelectGame={handleSelectGame}
-          onConnectUrl={handleConnectUrl}
-          isResolvingUrl={isResolving}
-          urlError={urlError}
+          onRemoveUploadedGame={handleRemoveUploadedGame}
         />
 
         <CartridgeCatalog
@@ -180,7 +178,7 @@ export default function App() {
 
       <footer className="border-t border-white/8 bg-[#0F1115] py-8 px-6">
         <div className="mx-auto max-w-6xl flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-neutral-500">
-          <p>Gembrother · 브라우저 기반 레트로 게임 프리뷰 및 플레이어</p>
+          <p>Gembrother · 브라우저 기반 레트로 게임 프리뷰 및 ROM 플레이어</p>
           <div className="flex items-center gap-6">
             <a href="#player" className="hover:text-neutral-200 transition-colors">
               상단으로 이동

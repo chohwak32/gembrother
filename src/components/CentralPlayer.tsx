@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   Play,
   RotateCcw,
@@ -8,6 +8,7 @@ import {
   Square,
   Monitor,
   Loader2,
+  HardDrive,
 } from 'lucide-react';
 import type { RetroGame } from '../types/game';
 import { GameArtwork } from './GameArtwork';
@@ -21,6 +22,52 @@ interface CentralPlayerProps {
   onStartPlay: () => void;
   onStopPlay: () => void;
   onToggleFavorite: (game: RetroGame) => void;
+}
+
+function buildEmulatorSrcDoc(game: RetroGame): string {
+  const local = game.localRom!;
+  const safeTitle = JSON.stringify(game.title);
+  const safeCore = JSON.stringify(local.core);
+  const safeRomUrl = JSON.stringify(local.blobUrl);
+  const safeBiosUrl = local.biosUrl ? JSON.stringify(local.biosUrl) : '""';
+
+  return `<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <style>
+      html, body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        background: #0A0C10;
+        overflow: hidden;
+      }
+      #game {
+        width: 100%;
+        height: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="game"></div>
+    <script>
+      window.EJS_player = '#game';
+      window.EJS_core = ${safeCore};
+      window.EJS_gameName = ${safeTitle};
+      window.EJS_gameUrl = ${safeRomUrl};
+      window.EJS_pathtodata = 'https://cdn.emulatorjs.org/stable/data/';
+      window.EJS_startOnLoaded = true;
+      window.EJS_color = '#E63946';
+      window.EJS_backgroundColor = '#0A0C10';
+      if (${safeBiosUrl}) {
+        window.EJS_biosUrl = ${safeBiosUrl};
+      }
+    </script>
+    <script src="https://cdn.emulatorjs.org/stable/data/loader.js"></script>
+  </body>
+</html>`;
 }
 
 export function CentralPlayer({
@@ -38,6 +85,14 @@ export function CentralPlayer({
   const [iframeLoaded, setIframeLoaded] = useState<boolean>(false);
   const [reloadNonce, setReloadNonce] = useState<number>(0);
   const monitorRef = useRef<HTMLDivElement | null>(null);
+
+  const isLocalRom = Boolean(game.localRom);
+  const canPlay = isLocalRom || Boolean(game.embedUrl);
+
+  const localSrcDoc = useMemo(() => {
+    if (!game.localRom) return undefined;
+    return buildEmulatorSrcDoc(game);
+  }, [game]);
 
   const handleReload = () => {
     setIframeLoaded(false);
@@ -79,26 +134,42 @@ export function CentralPlayer({
             ref={monitorRef}
             className={`relative w-full overflow-hidden rounded-xl border border-white/10 bg-[#0A0C10] transition-all duration-200 ${aspectClass}`}
           >
-            {isPlaying && game.embedUrl ? (
+            {isPlaying && canPlay ? (
               <>
                 {!iframeLoaded && (
                   <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-[#0A0C10] text-neutral-300 gap-3">
                     <Loader2 className="h-8 w-8 animate-spin text-[#E63946]" aria-hidden="true" />
                     <p className="text-sm font-medium">
-                      RetroGames.cc 게임 화면을 불러오는 중입니다...
+                      {isLocalRom
+                        ? '레트로 에뮬레이터 엔진을 초기화하는 중입니다...'
+                        : 'RetroGames.cc 게임 화면을 불러오는 중입니다...'}
                     </p>
                   </div>
                 )}
-                <iframe
-                  key={`${game.embedUrl}-${reloadNonce}`}
-                  src={game.embedUrl}
-                  title={game.title}
-                  onLoad={() => setIframeLoaded(true)}
-                  allow="cross-origin-isolated; autoplay; fullscreen"
-                  allowFullScreen
-                  scrolling="no"
-                  className="h-full w-full border-0"
-                />
+
+                {isLocalRom && localSrcDoc ? (
+                  <iframe
+                    key={`${game.id}-${game.localRom?.blobUrl}-${reloadNonce}`}
+                    srcDoc={localSrcDoc}
+                    title={game.title}
+                    onLoad={() => setIframeLoaded(true)}
+                    allow="cross-origin-isolated; autoplay; fullscreen; gamepad"
+                    allowFullScreen
+                    scrolling="no"
+                    className="h-full w-full border-0"
+                  />
+                ) : (
+                  <iframe
+                    key={`${game.embedUrl}-${reloadNonce}`}
+                    src={game.embedUrl}
+                    title={game.title}
+                    onLoad={() => setIframeLoaded(true)}
+                    allow="cross-origin-isolated; autoplay; fullscreen"
+                    allowFullScreen
+                    scrolling="no"
+                    className="h-full w-full border-0"
+                  />
+                )}
               </>
             ) : (
               /* Preview Screen State */
@@ -130,7 +201,7 @@ export function CentralPlayer({
                       </>
                     )}
                     <span aria-hidden="true">·</span>
-                    <span>RetroGames.cc 연동</span>
+                    <span>{isLocalRom ? '로컬 ROM 파일' : 'RetroGames.cc 연동'}</span>
                   </div>
 
                   <h2 className="font-display text-2xl sm:text-3xl font-bold text-white leading-tight max-w-2xl">
@@ -169,15 +240,25 @@ export function CentralPlayer({
                       <span>{isResolving ? '게임 연결 중...' : '게임 실행하기'}</span>
                     </button>
 
-                    <a
-                      href={game.pageUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-[#1C2029]/90 px-4 py-3 text-sm font-medium text-neutral-200 transition-colors hover:bg-[#252A36] hover:text-white whitespace-nowrap shrink-0"
-                    >
-                      <span>원본 페이지 열기</span>
-                      <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                    </a>
+                    {isLocalRom ? (
+                      <a
+                        href="#upload"
+                        className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-[#1C2029]/90 px-4 py-3 text-sm font-medium text-neutral-200 transition-colors hover:bg-[#252A36] hover:text-white whitespace-nowrap shrink-0"
+                      >
+                        <HardDrive className="h-4 w-4" aria-hidden="true" />
+                        <span>다른 ROM 파일 올리기</span>
+                      </a>
+                    ) : (
+                      <a
+                        href={game.pageUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-[#1C2029]/90 px-4 py-3 text-sm font-medium text-neutral-200 transition-colors hover:bg-[#252A36] hover:text-white whitespace-nowrap shrink-0"
+                      >
+                        <span>원본 페이지 열기</span>
+                        <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                      </a>
+                    )}
                   </div>
                 </div>
               </div>
@@ -250,22 +331,24 @@ export function CentralPlayer({
                 <span>CRT 효과</span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => onToggleFavorite(game)}
-                aria-pressed={isFavorite}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                  isFavorite
-                    ? 'border-[#F59E0B]/40 bg-[#F59E0B]/15 text-[#FBBF24]'
-                    : 'border-white/10 bg-[#0F1115] text-neutral-400 hover:text-white'
-                }`}
-              >
-                <Star
-                  className={`h-3.5 w-3.5 ${isFavorite ? 'fill-current' : ''}`}
-                  aria-hidden="true"
-                />
-                <span>즐겨찾기</span>
-              </button>
+              {!isLocalRom && (
+                <button
+                  type="button"
+                  onClick={() => onToggleFavorite(game)}
+                  aria-pressed={isFavorite}
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    isFavorite
+                      ? 'border-[#F59E0B]/40 bg-[#F59E0B]/15 text-[#FBBF24]'
+                      : 'border-white/10 bg-[#0F1115] text-neutral-400 hover:text-white'
+                  }`}
+                >
+                  <Star
+                    className={`h-3.5 w-3.5 ${isFavorite ? 'fill-current' : ''}`}
+                    aria-hidden="true"
+                  />
+                  <span>즐겨찾기</span>
+                </button>
+              )}
 
               {isPlaying && (
                 <>

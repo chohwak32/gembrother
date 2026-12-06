@@ -15,6 +15,7 @@ type CatalogTab = 'featured' | PlatformCategory;
 
 const TABS: { id: CatalogTab; label: string }[] = [
   { id: 'featured', label: '인기 클래식' },
+  { id: 'popular', label: 'RetroGames 홈' },
   { id: 'arcade', label: 'Arcade' },
   { id: 'nes', label: 'NES' },
   { id: 'snes', label: 'SNES' },
@@ -139,6 +140,9 @@ export function CartridgeCatalog({
               <h2 className="font-display text-2xl font-bold text-white">
                 카트리지 라이브러리
               </h2>
+              <p className="mt-1 text-sm text-neutral-400">
+                RetroGames.cc의 검증된 클래식 타이틀과 기종별 전체 카탈로그를 바로 실행할 수 있습니다.
+              </p>
             </div>
             <p className="font-mono-tabular text-xs text-neutral-400">
               표시 중인 게임 {displayedGames.length}개

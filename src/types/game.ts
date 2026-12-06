@@ -9,6 +9,14 @@ export interface RetroGame {
   thumbnail?: string;
   fallbackImage: string;
   controlsHint?: string;
+  /** 로컬 업로드 ROM 데이터 (Blob URL 및 에뮬레이터 코어 타입) */
+  localRom?: {
+    blobUrl: string;
+    core: string;
+    fileName: string;
+    fileSize: number;
+    biosUrl?: string;
+  };
 }
 
 export type PlatformCategory =

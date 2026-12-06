@@ -20,10 +20,10 @@ export function TopBar() {
             중앙 플레이어
           </a>
           <a
-            href="#connect"
-            className="hover:text-white transition-colors whitespace-nowrap shrink-0"
+            href="#upload"
+            className="hover:text-white transition-colors whitespace-nowrap shrink-0 text-neutral-200"
           >
-            검색 및 URL 연결
+            게임 파일 업로드
           </a>
           <a
             href="#catalog"
