@@ -2,16 +2,19 @@ import { useEffect, useState } from 'react';
 import { TopBar } from './components/TopBar';
 import { CentralPlayer } from './components/CentralPlayer';
 import { RomUploaderBar } from './components/RomUploaderBar';
-import { CartridgeCatalog } from './components/CartridgeCatalog';
+import { CartridgeCatalog, type CatalogTab } from './components/CartridgeCatalog';
 import { ControlsGuide } from './components/ControlsGuide';
 import { FEATURED_GAMES } from './data/featuredGames';
-import type { RetroGame } from './types/game';
+import type { PlatformCategory, RetroGame } from './types/game';
 
 const FAVORITES_STORAGE_KEY = 'retrodeck_favorites_v1';
 
 export default function App() {
   const [activeGame, setActiveGame] = useState<RetroGame>(FEATURED_GAMES[0]);
   const [uploadedGames, setUploadedGames] = useState<RetroGame[]>([]);
+  const [preferredCatalogTab, setPreferredCatalogTab] = useState<CatalogTab | undefined>(
+    undefined
+  );
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [isResolving, setIsResolving] = useState<boolean>(false);
   const [resolveError, setResolveError] = useState<string | null>(null);
@@ -92,9 +95,14 @@ export default function App() {
     }
   };
 
-  const handleUploadRomGame = (game: RetroGame, autoPlay: boolean) => {
+  const handleUploadRomGame = (
+    game: RetroGame,
+    targetCategory: Exclude<PlatformCategory, 'favorites'>,
+    autoPlay: boolean
+  ) => {
     setResolveError(null);
     setUploadedGames((prev) => [game, ...prev]);
+    setPreferredCatalogTab(targetCategory);
     if (autoPlay) {
       setActiveGame(game);
       setIsPlaying(true);
@@ -169,6 +177,8 @@ export default function App() {
         <CartridgeCatalog
           activeGameId={activeGame.id}
           favorites={favorites}
+          uploadedGames={uploadedGames}
+          preferredTab={preferredCatalogTab}
           onSelectGame={handleSelectGame}
           onToggleFavorite={handleToggleFavorite}
         />

@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Play, Loader2, Star, ChevronDown } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Play, Loader2, Star, ChevronDown, Upload } from 'lucide-react';
 import type { PlatformCategory, RetroGame } from '../types/game';
 import { FEATURED_GAMES, pickFallbackArt } from '../data/featuredGames';
 import { GameArtwork } from './GameArtwork';
@@ -7,11 +7,13 @@ import { GameArtwork } from './GameArtwork';
 interface CartridgeCatalogProps {
   activeGameId: string;
   favorites: RetroGame[];
+  uploadedGames: RetroGame[];
+  preferredTab?: CatalogTab;
   onSelectGame: (game: RetroGame, autoPlay: boolean) => void;
   onToggleFavorite: (game: RetroGame) => void;
 }
 
-type CatalogTab = 'featured' | PlatformCategory;
+export type CatalogTab = 'featured' | PlatformCategory;
 
 const TABS: { id: CatalogTab; label: string }[] = [
   { id: 'featured', label: '인기 클래식' },
@@ -22,6 +24,7 @@ const TABS: { id: CatalogTab; label: string }[] = [
   { id: 'genesis', label: 'Genesis' },
   { id: 'gba', label: 'GBA' },
   { id: 'gb', label: 'GB' },
+  { id: 'gbc', label: 'GBC' },
   { id: 'n64', label: 'N64' },
   { id: 'psx', label: 'PlayStation' },
   { id: 'favorites', label: '즐겨찾기' },
@@ -30,6 +33,8 @@ const TABS: { id: CatalogTab; label: string }[] = [
 export function CartridgeCatalog({
   activeGameId,
   favorites,
+  uploadedGames,
+  preferredTab,
   onSelectGame,
   onToggleFavorite,
 }: CartridgeCatalogProps) {
@@ -40,6 +45,12 @@ export function CartridgeCatalog({
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (preferredTab) {
+      setSelectedTab(preferredTab);
+    }
+  }, [preferredTab]);
 
   const mapServerGames = (
     items: {
@@ -122,12 +133,37 @@ export function CartridgeCatalog({
     }
   };
 
-  const displayedGames =
+  const categoryUploadedCountMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const ug of uploadedGames) {
+      if (ug.category) {
+        map.set(ug.category, (map.get(ug.category) || 0) + 1);
+      }
+    }
+    return map;
+  }, [uploadedGames]);
+
+  const matchingUploadedGames = useMemo(() => {
+    if (selectedTab === 'favorites') return [];
+    if (selectedTab === 'featured') return uploadedGames;
+    return uploadedGames.filter((ug) => ug.category === selectedTab);
+  }, [uploadedGames, selectedTab]);
+
+  const baseGames =
     selectedTab === 'featured'
       ? FEATURED_GAMES
       : selectedTab === 'favorites'
         ? favorites
         : remoteGames;
+
+  const displayedGames = useMemo(() => {
+    if (selectedTab === 'favorites') return favorites;
+    const seenIds = new Set(matchingUploadedGames.map((g) => g.id));
+    return [
+      ...matchingUploadedGames,
+      ...baseGames.filter((g) => !seenIds.has(g.id)),
+    ];
+  }, [selectedTab, favorites, matchingUploadedGames, baseGames]);
 
   const favoriteIds = new Set(favorites.map((f) => f.pageUrl));
 
@@ -141,11 +177,14 @@ export function CartridgeCatalog({
                 카트리지 라이브러리
               </h2>
               <p className="mt-1 text-sm text-neutral-400">
-                RetroGames.cc의 검증된 클래식 타이틀과 기종별 전체 카탈로그를 바로 실행할 수 있습니다.
+                업로드한 ROM 파일이 각 기종 메뉴에 자동 추가되며, 클래식 타이틀과 함께 바로 실행할 수 있습니다.
               </p>
             </div>
             <p className="font-mono-tabular text-xs text-neutral-400">
               표시 중인 게임 {displayedGames.length}개
+              {matchingUploadedGames.length > 0
+                ? ` · 내 업로드 ${matchingUploadedGames.length}개`
+                : ''}
             </p>
           </div>
 
@@ -156,6 +195,11 @@ export function CartridgeCatalog({
           >
             {TABS.map((tab) => {
               const isActive = selectedTab === tab.id;
+              const uploadedInTab =
+                tab.id === 'featured'
+                  ? uploadedGames.length
+                  : categoryUploadedCountMap.get(tab.id) || 0;
+
               return (
                 <button
                   key={tab.id}
@@ -163,28 +207,41 @@ export function CartridgeCatalog({
                   role="tab"
                   aria-selected={isActive}
                   onClick={() => setSelectedTab(tab.id)}
-                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     isActive
                       ? 'bg-[#E63946] text-white'
                       : 'text-neutral-400 hover:text-white'
                   }`}
                 >
-                  {tab.label}
-                  {tab.id === 'favorites' && favorites.length > 0
-                    ? ` (${favorites.length})`
-                    : ''}
+                  <span>{tab.label}</span>
+                  {tab.id === 'favorites' && favorites.length > 0 && (
+                    <span className="font-mono-tabular text-[11px] opacity-90">
+                      ({favorites.length})
+                    </span>
+                  )}
+                  {tab.id !== 'favorites' && uploadedInTab > 0 && (
+                    <span
+                      className={`rounded-full px-1.5 py-0.2 font-mono-tabular text-[10px] ${
+                        isActive
+                          ? 'bg-white/20 text-white'
+                          : 'bg-[#E63946]/20 text-[#FCA5A5]'
+                      }`}
+                    >
+                      +{uploadedInTab}
+                    </span>
+                  )}
                 </button>
               );
             })}
           </div>
         </div>
 
-        {isLoading ? (
+        {isLoading && matchingUploadedGames.length === 0 ? (
           <div className="flex flex-col items-center justify-center rounded-2xl border border-white/8 bg-[#171A22] py-16 text-neutral-400 gap-3">
             <Loader2 className="h-6 w-6 animate-spin text-[#E63946]" aria-hidden="true" />
             <p className="text-sm">RetroGames.cc에서 실시간 게임 목록을 가져오는 중입니다...</p>
           </div>
-        ) : error ? (
+        ) : error && matchingUploadedGames.length === 0 ? (
           <div className="rounded-2xl border border-white/8 bg-[#171A22] p-8 text-center">
             <p className="text-sm text-[#FCA5A5]">{error}</p>
             <button
@@ -199,7 +256,7 @@ export function CartridgeCatalog({
           <div className="rounded-2xl border border-white/8 bg-[#171A22] p-12 text-center text-sm text-neutral-400">
             {selectedTab === 'favorites'
               ? '아직 즐겨찾기한 게임이 없습니다. 중앙 플레이어나 카드에서 별표 버튼을 눌러 추가해 보세요.'
-              : '표시할 게임이 없습니다.'}
+              : '이 카테고리에 표시할 게임이 없습니다. 상단 업로드 메뉴에서 ROM 파일을 추가해 보세요.'}
           </div>
         ) : (
           <>
@@ -207,13 +264,17 @@ export function CartridgeCatalog({
               {displayedGames.map((game) => {
                 const isSelected = game.id === activeGameId;
                 const isFav = favoriteIds.has(game.pageUrl);
+                const isLocal = Boolean(game.localRom);
+
                 return (
                   <article
-                    key={game.pageUrl}
+                    key={game.id}
                     className={`group flex flex-col overflow-hidden rounded-xl border transition-colors ${
                       isSelected
                         ? 'border-[#E63946]/70 bg-[#1B1F29]'
-                        : 'border-white/8 bg-[#171A22] hover:border-white/20'
+                        : isLocal
+                          ? 'border-[#E63946]/35 bg-[#171A22] hover:border-[#E63946]/60'
+                          : 'border-white/8 bg-[#171A22] hover:border-white/20'
                     }`}
                   >
                     <button
@@ -228,6 +289,12 @@ export function CartridgeCatalog({
                         alt={game.title}
                         className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
                       />
+                      {isLocal && (
+                        <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-md bg-[#E63946] px-2 py-0.5 text-[11px] font-semibold text-white shadow">
+                          <Upload className="h-3 w-3" aria-hidden="true" />
+                          <span>업로드 ROM</span>
+                        </span>
+                      )}
                     </button>
 
                     <div className="flex flex-1 flex-col justify-between p-4">
@@ -238,22 +305,24 @@ export function CartridgeCatalog({
                             {game.genre ? ` · ${game.genre}` : ''}
                             {game.year ? ` · ${game.year}` : ''}
                           </span>
-                          <button
-                            type="button"
-                            onClick={() => onToggleFavorite(game)}
-                            aria-label={isFav ? '즐겨찾기 해제' : '즐겨찾기 추가'}
-                            aria-pressed={isFav}
-                            className={`p-1 rounded transition-colors cursor-pointer shrink-0 ${
-                              isFav
-                                ? 'text-[#FBBF24]'
-                                : 'text-neutral-500 hover:text-neutral-200'
-                            }`}
-                          >
-                            <Star
-                              className={`h-3.5 w-3.5 ${isFav ? 'fill-current' : ''}`}
-                              aria-hidden="true"
-                            />
-                          </button>
+                          {!isLocal && (
+                            <button
+                              type="button"
+                              onClick={() => onToggleFavorite(game)}
+                              aria-label={isFav ? '즐겨찾기 해제' : '즐겨찾기 추가'}
+                              aria-pressed={isFav}
+                              className={`p-1 rounded transition-colors cursor-pointer shrink-0 ${
+                                isFav
+                                  ? 'text-[#FBBF24]'
+                                  : 'text-neutral-500 hover:text-neutral-200'
+                              }`}
+                            >
+                              <Star
+                                className={`h-3.5 w-3.5 ${isFav ? 'fill-current' : ''}`}
+                                aria-hidden="true"
+                              />
+                            </button>
+                          )}
                         </div>
 
                         <h3 className="mt-1.5 line-clamp-2 text-sm font-semibold text-white">

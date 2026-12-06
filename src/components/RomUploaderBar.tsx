@@ -6,13 +6,15 @@ import {
   FileCode2,
   Trash2,
   Cpu,
+  FolderKanban,
   AlertCircle,
   CheckCircle2,
 } from 'lucide-react';
-import type { RetroGame } from '../types/game';
+import type { PlatformCategory, RetroGame } from '../types/game';
 import { pickFallbackArt } from '../data/featuredGames';
 import {
   ACCEPT_ATTRIBUTE,
+  CATEGORY_LABELS,
   cleanRomTitle,
   detectRomSystem,
   formatFileSize,
@@ -21,7 +23,11 @@ import {
 interface RomUploaderBarProps {
   uploadedGames: RetroGame[];
   activeGameId: string;
-  onUploadRomGame: (game: RetroGame, autoPlay: boolean) => void;
+  onUploadRomGame: (
+    game: RetroGame,
+    targetCategory: Exclude<PlatformCategory, 'favorites'>,
+    autoPlay: boolean
+  ) => void;
   onSelectGame: (game: RetroGame, autoPlay: boolean) => void;
   onRemoveUploadedGame: (id: string) => void;
 }
@@ -40,6 +46,23 @@ const CORE_OPTIONS = [
   { value: 'arcade', label: 'Arcade / MAME / NeoGeo (.zip)' },
 ];
 
+const CATEGORY_OPTIONS: {
+  value: Exclude<PlatformCategory, 'favorites'> | 'auto';
+  label: string;
+}[] = [
+  { value: 'auto', label: '카테고리 자동 분류' },
+  { value: 'arcade', label: '메뉴: Arcade' },
+  { value: 'nes', label: '메뉴: NES' },
+  { value: 'snes', label: '메뉴: SNES' },
+  { value: 'genesis', label: '메뉴: Genesis' },
+  { value: 'gba', label: '메뉴: GBA' },
+  { value: 'gb', label: '메뉴: GB' },
+  { value: 'gbc', label: '메뉴: GBC' },
+  { value: 'n64', label: '메뉴: N64' },
+  { value: 'psx', label: '메뉴: PlayStation' },
+  { value: 'popular', label: '메뉴: RetroGames 홈' },
+];
+
 export function RomUploaderBar({
   uploadedGames,
   activeGameId,
@@ -51,6 +74,9 @@ export function RomUploaderBar({
   const biosInputRef = useRef<HTMLInputElement | null>(null);
 
   const [selectedCore, setSelectedCore] = useState<string>('auto');
+  const [selectedCategory, setSelectedCategory] = useState<
+    Exclude<PlatformCategory, 'favorites'> | 'auto'
+  >('auto');
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const [statusMessage, setStatusMessage] = useState<{
     type: 'success' | 'error';
@@ -63,9 +89,10 @@ export function RomUploaderBar({
 
     const files = Array.from(fileList);
     let lastCreated: RetroGame | null = null;
+    let lastCategory: Exclude<PlatformCategory, 'favorites'> = 'nes';
 
     files.forEach((file, idx) => {
-      const detected = detectRomSystem(file.name, selectedCore);
+      const detected = detectRomSystem(file.name, selectedCore, selectedCategory);
       const blobUrl = URL.createObjectURL(file);
       const title = cleanRomTitle(file.name) || file.name;
 
@@ -73,8 +100,9 @@ export function RomUploaderBar({
         id: `local-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 7)}`,
         title,
         platform: detected.platformLabel,
+        category: detected.category,
         genre: '로컬 ROM',
-        pageUrl: `local://${encodeURIComponent(file.name)}`,
+        pageUrl: `local://${encodeURIComponent(file.name)}#${idx}`,
         fallbackImage: pickFallbackArt(detected.platformLabel, title),
         controlsHint: detected.controlsHint,
         localRom: {
@@ -88,18 +116,20 @@ export function RomUploaderBar({
 
       // 여러 파일을 한 번에 올렸을 때는 마지막 파일을 자동 실행
       const shouldAutoPlay = idx === files.length - 1;
-      onUploadRomGame(newGame, shouldAutoPlay);
+      onUploadRomGame(newGame, detected.category, shouldAutoPlay);
       lastCreated = newGame;
+      lastCategory = detected.category;
     });
 
     if (lastCreated) {
       const target = lastCreated as RetroGame;
+      const catLabel = CATEGORY_LABELS[lastCategory] || lastCategory;
       setStatusMessage({
         type: 'success',
         text:
           files.length === 1
-            ? `'${target.title}' (${target.platform}) 파일이 로드되어 즉시 실행됩니다.`
-            : `${files.length}개의 ROM 파일이 추가되었으며 '${target.title}' 게임이 실행됩니다.`,
+            ? `'${target.title}' 파일이 [${catLabel}] 메뉴에 추가되어 바로 실행됩니다.`
+            : `${files.length}개의 ROM 파일이 각 기종 메뉴에 추가되었으며 '${target.title}' 게임이 실행됩니다.`,
       });
     }
   };
@@ -157,17 +187,43 @@ export function RomUploaderBar({
   return (
     <section id="upload" className="py-8 px-6 border-t border-white/8 bg-[#12151B]">
       <div className="mx-auto max-w-5xl">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-5">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-5">
           <div>
             <h2 className="font-display text-xl sm:text-2xl font-bold text-white">
-              레트로 게임 ROM 파일 업로드 &amp; 즉시 플레이
+              레트로 게임 ROM 파일 업로드 &amp; 카테고리 추가
             </h2>
             <p className="mt-1 text-sm text-neutral-400">
-              보유하신 <span className="text-neutral-200 font-medium">.nes, .snes, .md, .pce, .ps1</span> 등의 게임 파일을 선택하거나 끌어다 놓으면 브라우저에서 바로 실행됩니다.
+              <span className="text-neutral-200 font-medium">.nes, .snes, .md, .pce, .ps1</span> 등 게임 파일을 올리면 해당 기종 메뉴와 카테고리에 추가되어 언제든 실행할 수 있습니다.
             </p>
           </div>
 
-          <div className="flex items-center gap-2 self-start md:self-auto">
+          <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">
+            <label htmlFor="rom-category-select" className="sr-only">
+              추가할 카테고리 메뉴 선택
+            </label>
+            <div className="relative flex items-center">
+              <FolderKanban
+                className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-neutral-400"
+                aria-hidden="true"
+              />
+              <select
+                id="rom-category-select"
+                value={selectedCategory}
+                onChange={(e) =>
+                  setSelectedCategory(
+                    e.target.value as Exclude<PlatformCategory, 'favorites'> | 'auto'
+                  )
+                }
+                className="rounded-lg border border-white/12 bg-[#0F1115] py-2 pl-8 pr-3 text-xs font-medium text-neutral-200 focus:border-[#E63946] focus:outline-none cursor-pointer"
+              >
+                {CATEGORY_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <label htmlFor="rom-core-select" className="sr-only">
               에뮬레이터 기종 선택
             </label>
@@ -228,7 +284,7 @@ export function RomUploaderBar({
               여기에 게임 ROM 파일을 드래그하여 놓거나 버튼을 눌러 선택하세요
             </p>
             <p className="mt-1 text-xs text-neutral-400">
-              파일은 외부 서버로 전송되지 않고 내 브라우저 메모리에서만 안전하게 실행됩니다.
+              업로드한 게임은 아래 카트리지 라이브러리의 기종별 메뉴에 자동 추가되며 브라우저에서 바로 실행됩니다.
             </p>
 
             <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
@@ -291,19 +347,23 @@ export function RomUploaderBar({
           <div className="mt-6">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-sm font-semibold text-white">
-                업로드한 내 게임 목록{' '}
+                카테고리에 추가된 내 게임{' '}
                 <span className="font-mono-tabular text-neutral-400">
                   ({uploadedGames.length})
                 </span>
               </h3>
               <span className="text-xs text-neutral-500">
-                현재 브라우저 세션 동안 유지됩니다
+                각 기종 메뉴에서도 바로 실행할 수 있습니다
               </span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {uploadedGames.map((game) => {
                 const isCurrent = game.id === activeGameId;
+                const catName =
+                  game.category && game.category !== 'favorites'
+                    ? CATEGORY_LABELS[game.category]
+                    : game.platform;
                 return (
                   <div
                     key={game.id}
@@ -322,6 +382,7 @@ export function RomUploaderBar({
                           {game.title}
                         </p>
                         <p className="truncate text-xs text-neutral-400">
+                          <span className="text-[#FCA5A5] font-medium">[{catName}]</span>{' '}
                           {game.platform}
                           {game.localRom
                             ? ` · ${formatFileSize(game.localRom.fileSize)}`

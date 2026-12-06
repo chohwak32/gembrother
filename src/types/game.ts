@@ -1,7 +1,21 @@
+export type PlatformCategory =
+  | 'popular'
+  | 'arcade'
+  | 'nes'
+  | 'snes'
+  | 'genesis'
+  | 'gba'
+  | 'gb'
+  | 'gbc'
+  | 'n64'
+  | 'psx'
+  | 'favorites';
+
 export interface RetroGame {
   id: string;
   title: string;
   platform: string;
+  category?: PlatformCategory;
   genre?: string;
   year?: string;
   pageUrl: string;
@@ -18,16 +32,3 @@ export interface RetroGame {
     biosUrl?: string;
   };
 }
-
-export type PlatformCategory =
-  | 'popular'
-  | 'arcade'
-  | 'nes'
-  | 'snes'
-  | 'genesis'
-  | 'gba'
-  | 'gb'
-  | 'gbc'
-  | 'n64'
-  | 'psx'
-  | 'favorites';
